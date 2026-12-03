@@ -50,10 +50,10 @@ def run(mode, event, msg, home):
 WORKING = (False, True, False)
 WAITING = (True, False, False)
 CLOSED = (False, False, True)
-# close-session's own confirmation lines, as they ended a real closed turn
+# close-session's confirmation lines, as the skill prints them
 SECT = chr(0xA7)
-CLOSE_LINE = ("**" + SECT + " STOPPED: the fixes are built but not committed. You: open a "
-              "fresh session. " + SECT + "**\n\nThis session is wrapped up (also ran "
+CLOSE_LINE = ("**" + SECT + " DONE: the change is finished. You: your turn. " + SECT + "**"
+              "\n\nThis session is wrapped up (also ran "
               "close-session), you can close the window whenever.\n\n"
               "**Session saved (with close-session)**")
 CASES = [
@@ -69,7 +69,7 @@ CASES = [
     ("set", "Stop", CLOSE_LINE, CLOSED),
     ("set", "Stop", "Done.\n\n## **Session saved (with close-session)**", CLOSED),
     ("set", "Stop", "This session is wrapped up (also ran close-session).", CLOSED),
-    # twins: a save with no close, or a mention of the command, still wait
+    # twins that must stay "waiting": a save with no close, or a mention of the command
     ("set", "Stop", "**Session saved**\n\n**You:** run /close-session when ready.", WAITING),
     ("set", "Stop", "Context saved. Run close-session next.", WAITING),
     ("set", "Notification", CLOSE_LINE, WAITING),
