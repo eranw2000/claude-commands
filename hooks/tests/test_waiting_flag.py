@@ -36,8 +36,10 @@ def find_bash():
 BASH = find_bash()
 
 
-def run(mode, event, msg, home):
+def run(mode, event, msg, home, tasks=None):
     data = {"session_id": SID, "hook_event_name": event, "last_assistant_message": msg}
+    if tasks is not None:
+        data["background_tasks"] = tasks
     env = dict(os.environ, HOME=home)
     subprocess.run([BASH, HOOK, mode], input=json.dumps(data), text=True,
                    env=env, check=True, timeout=30)
@@ -84,7 +86,36 @@ for mode, event, msg, want in CASES:
     print(("ok   " if ok else "FAIL ") + f"{event}: {msg[-45:]!r} -> waiting={got[0]} "
           f"working={got[1]} closed={got[2]}")
 
-EXTRA = 0
+# Background work in flight: the Stop input's background_tasks list decides, whatever the
+# message says. Shapes follow the docs' example entry (id, type, status, command).
+NEXT_MSG = "Next: the long run ends, then I read its results and fix what it finds."
+SHELL = {"id": "b1", "type": "shell", "status": "running", "description": "long run",
+         "command": "python3 run_checks.py"}
+AGENT = {"id": "a1", "type": "subagent", "status": "running", "description": "reviewer"}
+DONE_SHELL = dict(SHELL, status="completed")
+TASK_CASES = [
+    # no `You:` line, two shells still running
+    ("Stop", NEXT_MSG, [SHELL, dict(SHELL, id="b2")], WORKING),
+    ("Stop", NEXT_MSG, [AGENT], WORKING),
+    ("Stop", "**You:** your turn. Pick one: 1, 2 or 3.", [dict(SHELL, status="pending")],
+     WORKING),
+    # twins that must stay "waiting"
+    ("Stop", NEXT_MSG, [], WAITING),
+    ("Stop", NEXT_MSG, [DONE_SHELL, dict(AGENT, status="failed")], WAITING),
+    ("Notification", NEXT_MSG, [SHELL], WAITING),
+    # close-session's line still wins
+    ("Stop", CLOSE_LINE, [SHELL], CLOSED),
+]
+for event, msg, tasks, want in TASK_CASES:
+    with tempfile.TemporaryDirectory() as home:
+        got = run("set", event, msg, home, tasks)
+    ok = got == want
+    fails += not ok
+    print(("ok   " if ok else "FAIL ") + f"{event} with {len(tasks)} task(s) "
+          f"{[t.get('status') for t in tasks]}: {msg[-30:]!r} -> waiting={got[0]} "
+          f"working={got[1]} closed={got[2]}")
+
+EXTRA = len(TASK_CASES)
 for first in ("**You:** nothing yet.", CLOSE_LINE):
     with tempfile.TemporaryDirectory() as home:
         run("set", "Stop", first, home)
