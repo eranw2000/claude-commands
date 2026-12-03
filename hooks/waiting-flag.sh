@@ -12,6 +12,8 @@
 # last_assistant_message: "The `last_assistant_message` field contains the text content of
 # Claude's final response, so hooks can access it without parsing the transcript file."
 # (https://code.claude.com/docs/en/hooks.md, Stop input).
+# The "working" flag is also set when the Stop input's `background_tasks` list still holds
+# work in flight (a shell, a helper agent, a monitor), whatever the message says.
 #
 # One empty file per session, named after the session id, beside the status line's own state.
 # Never blocks and never prints: a hook that fails here must not get in the way of a turn.
@@ -43,6 +45,20 @@ if d.get("hook_event_name") != "Stop":
 msg = d.get("last_assistant_message") or ""
 if re.search(r"\(also ran close-session\)|Session saved \(with close-session\)", msg, re.I):
     sys.exit(3)
+# Background work still in flight (a shell, a helper agent, a monitor) wakes the session by
+# itself, so nobody is waiting. The docs: "The `background_tasks` and `session_crons` arrays
+# let hooks distinguish "session is done" from "session is paused waiting for background work
+# to wake it back up". Both arrays are present when the task registry is reachable and are
+# empty when nothing is in flight or scheduled." The page names no status values beyond the
+# example "running", so any entry counts unless its status is a plain finished word.
+# Crons are left out on purpose: a /keep-alive timer is not work the turn is waiting on.
+FINISHED = {"completed", "complete", "done", "finished", "failed", "killed", "stopped",
+            "cancelled", "canceled", "error", "errored", "exited", "succeeded"}
+tasks = d.get("background_tasks")
+if isinstance(tasks, list) and any(
+        isinstance(t, dict) and str(t.get("status") or "").lower() not in FINISHED
+        for t in tasks):
+    sys.exit(0)
 sys.exit(0 if re.search(r"\bI.m still working|\bYou:\W*nothing yet", msg, re.I) else 1)
 ' 2>/dev/null
 }
