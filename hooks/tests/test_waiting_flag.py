@@ -43,11 +43,19 @@ def run(mode, event, msg, home):
                    env=env, check=True, timeout=30)
     d = os.path.join(home, ".claude", ".statusline-state")
     return (os.path.exists(os.path.join(d, "waiting-" + SID)),
-            os.path.exists(os.path.join(d, "working-" + SID)))
+            os.path.exists(os.path.join(d, "working-" + SID)),
+            os.path.exists(os.path.join(d, "closed-" + SID)))
 
 
-WORKING = (False, True)
-WAITING = (True, False)
+WORKING = (False, True, False)
+WAITING = (True, False, False)
+CLOSED = (False, False, True)
+# close-session's confirmation lines, as the skill prints them
+SECT = chr(0xA7)
+CLOSE_LINE = ("**" + SECT + " DONE: the change is finished. You: your turn. " + SECT + "**"
+              "\n\nThis session is wrapped up (also ran "
+              "close-session), you can close the window whenever.\n\n"
+              "**Session saved (with close-session)**")
 CASES = [
     # a turn that ends on a bare "You: nothing yet."
     ("set", "Stop", "**Done:** pin.\n\n**Now:** suite.\n\n**You:** nothing yet.", WORKING),
@@ -57,6 +65,14 @@ CASES = [
     ("set", "Stop", "**You:** your turn. Pick one: 1, 2 or 3.", WAITING),
     ("set", "Stop", "Nothing yet has been deployed. **You:** run the release.", WAITING),
     ("set", "Notification", "**You:** nothing yet.", WAITING),
+    # a turn that ends on close-session's confirmation: closed, not waiting
+    ("set", "Stop", CLOSE_LINE, CLOSED),
+    ("set", "Stop", "Done.\n\n## **Session saved (with close-session)**", CLOSED),
+    ("set", "Stop", "This session is wrapped up (also ran close-session).", CLOSED),
+    # twins that must stay "waiting": a save with no close, or a mention of the command
+    ("set", "Stop", "**Session saved**\n\n**You:** run /close-session when ready.", WAITING),
+    ("set", "Stop", "Context saved. Run close-session next.", WAITING),
+    ("set", "Notification", CLOSE_LINE, WAITING),
 ]
 
 fails = 0
@@ -65,14 +81,28 @@ for mode, event, msg, want in CASES:
         got = run(mode, event, msg, home)
     ok = got == want
     fails += not ok
-    print(("ok   " if ok else "FAIL ") + f"{event}: {msg[-45:]!r} -> waiting={got[0]} working={got[1]}")
+    print(("ok   " if ok else "FAIL ") + f"{event}: {msg[-45:]!r} -> waiting={got[0]} "
+          f"working={got[1]} closed={got[2]}")
 
+EXTRA = 0
+for first in ("**You:** nothing yet.", CLOSE_LINE):
+    with tempfile.TemporaryDirectory() as home:
+        run("set", "Stop", first, home)
+        got = run("clear", "UserPromptSubmit", "", home)
+    ok = got == (False, False, False)
+    fails += not ok
+    EXTRA += 1
+    print(("ok   " if ok else "FAIL ") + f"clear removes every flag after {first[-30:]!r}")
+
+# a closed session that gets a new prompt and an ordinary reply waits again
 with tempfile.TemporaryDirectory() as home:
-    run("set", "Stop", "**You:** nothing yet.", home)
-    got = run("clear", "UserPromptSubmit", "", home)
-ok = got == (False, False)
+    run("set", "Stop", CLOSE_LINE, home)
+    run("clear", "UserPromptSubmit", "", home)
+    got = run("set", "Stop", "**You:** your turn.", home)
+ok = got == WAITING
 fails += not ok
-print(("ok   " if ok else "FAIL ") + "clear removes both flags")
+EXTRA += 1
+print(("ok   " if ok else "FAIL ") + "a reply after the close waits again")
 
-print(f"{len(CASES) + 1 - fails}/{len(CASES) + 1} passed")
+print(f"{len(CASES) + EXTRA - fails}/{len(CASES) + EXTRA} passed")
 sys.exit(1 if fails else 0)
