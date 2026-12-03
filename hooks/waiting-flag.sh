@@ -49,8 +49,8 @@ if re.search(r"\(also ran close-session\)|Session saved \(with close-session\)",
 # itself, so nobody is waiting. The docs: "The `background_tasks` and `session_crons` arrays
 # let hooks distinguish "session is done" from "session is paused waiting for background work
 # to wake it back up". Both arrays are present when the task registry is reachable and are
-# empty when nothing is in flight or scheduled." The page names no status values beyond the
-# example "running", so any entry counts unless its status is a plain finished word.
+# empty when nothing is in flight or scheduled." Any entry counts as work in flight unless
+# its status is one of the finished words in FINISHED below.
 # Crons are left out on purpose: a /keep-alive timer is not work the turn is waiting on.
 FINISHED = {"completed", "complete", "done", "finished", "failed", "killed", "stopped",
             "cancelled", "canceled", "error", "errored", "exited", "succeeded"}
