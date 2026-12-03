@@ -317,5 +317,8 @@ if [ -n "$WAIT_SID" ] && [ -f "$STATE_DIR/waiting-$WAIT_SID" ]; then
 elif [ -n "$WAIT_SID" ] && [ -f "$STATE_DIR/working-$WAIT_SID" ]; then
   # The turn ended saying "I'm still working" or "You: nothing yet".
   LINE="$LINE · ${BOLDBLUE}I'm still working...${RESET}"
+elif [ -n "$WAIT_SID" ] && [ -f "$STATE_DIR/closed-$WAIT_SID" ]; then
+  # The turn ended on close-session's confirmation line: nobody is waiting.
+  LINE="$LINE · "$'\033[1;32m'"Session closed${RESET}"
 fi
 echo "$LINE"

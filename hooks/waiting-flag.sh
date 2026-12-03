@@ -22,7 +22,11 @@ case "$sid" in ''|*[!A-Za-z0-9-]*) exit 0 ;; esac
 dir="$HOME/.claude/.statusline-state"
 flag="$dir/waiting-$sid"
 work="$dir/working-$sid"
-still_working() {
+closed="$dir/closed-$sid"
+# Exit 3 for a Stop whose final message is close-session's own confirmation line ("This
+# session is wrapped up (also ran close-session)", or "Session saved (with close-session)"):
+# the session is closed, so nobody is waiting, and the status line shows "Session closed".
+turn_state() {
   # Exit 0 only for a Stop whose final message says "I'm still working" (any apostrophe), or
   # whose `You:` line says "nothing yet" (Markdown bold allowed): that line is only used while
   # work still runs.
@@ -37,17 +41,21 @@ except Exception:
 if d.get("hook_event_name") != "Stop":
     sys.exit(1)
 msg = d.get("last_assistant_message") or ""
+if re.search(r"\(also ran close-session\)|Session saved \(with close-session\)", msg, re.I):
+    sys.exit(3)
 sys.exit(0 if re.search(r"\bI.m still working|\bYou:\W*nothing yet", msg, re.I) else 1)
 ' 2>/dev/null
 }
 case "$mode" in
   set)
     mkdir -p "$dir" 2>/dev/null || exit 0
-    if still_working; then
-      rm -f "$flag" 2>/dev/null; : > "$work" 2>/dev/null
-    else
-      rm -f "$work" 2>/dev/null; : > "$flag" 2>/dev/null
-    fi ;;
-  clear) rm -f "$flag" "$work" 2>/dev/null ;;
+    turn_state; rc=$?
+    rm -f "$flag" "$work" "$closed" 2>/dev/null
+    case "$rc" in
+      0) : > "$work" 2>/dev/null ;;
+      3) : > "$closed" 2>/dev/null ;;
+      *) : > "$flag" 2>/dev/null ;;
+    esac ;;
+  clear) rm -f "$flag" "$work" "$closed" 2>/dev/null ;;
 esac
 exit 0
