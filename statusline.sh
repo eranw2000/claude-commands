@@ -49,7 +49,6 @@ SIZE=$(echo "$input"    | jq -r '.context_window.context_window_size // 200000' 
 # percentage of your auto-compact window ... Before v2.1.336, used_percentage was a
 # percentage of context_window_size." and "To track usage against the model's full
 # context window, calculate total_input_tokens * 100 / context_window_size."
-# Without this, 200K on a 1M model read "50% used" next to "200K/1M".
 if [ "$TOKENS" -gt 0 ] && [ "$SIZE" -gt 0 ]; then
   USED=$((TOKENS * 100 / SIZE)); REMAIN=$((100 - USED))
 fi

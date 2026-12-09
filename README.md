@@ -67,13 +67,13 @@ Restart Claude Code (or start a new session) and you'll see something like `[Opu
 
 Starting with Claude Code v2.1.336, the `used_percentage` value that Claude Code passes to a status line counts toward your auto-compact window, not toward the model's full context window. The Claude Code [status line docs](https://code.claude.com/docs/en/statusline) say: "used_percentage is total_input_tokens as a percentage of your auto-compact window ... Before v2.1.336, used_percentage was a percentage of context_window_size."
 
-On models with a native 1M window, the default auto-compact window (`auto`) is 400K. So a session holding 200K tokens was reported as `50% used`, right next to `200K/1M`, and the two numbers did not agree.
+On models with a native 1M window, the default auto-compact window (`auto`) is 400K. So a session holding 200K tokens counted as 50% of that 400K window, and showed `50% used` beside `200K/1M`.
 
-The status line now works out the percentage itself, as `total_input_tokens * 100 / context_window_size`, the formula the same docs give for tracking the full window. A session at `200K/1M` reads `20% used · 80% left`, and the percentage always matches the token count beside it.
+The status line now works out the percentage itself, as `total_input_tokens * 100 / context_window_size`, the formula the same docs give for tracking the full window. A session at `200K/1M` reads `20% used · 80% left`, and the percentage matches the token count beside it.
 
 What this means for you:
 
-- On `auto`, a 1M session compacts near 400K tokens. The [model configuration docs](https://code.claude.com/docs/en/model-config) say: "On auto at 400K, compaction runs at about 367K tokens." The status line shows that point as about `36% used`, so compaction can come while the percentage is still green.
+- On `auto`, a 1M session compacts near 400K tokens. The [model configuration docs](https://code.claude.com/docs/en/model-config) say: "On auto at 400K, compaction runs at about 367K tokens." The status line shows that point as about `36% used`. Compaction runs at that point whatever the percentage reads, so on `auto` watch the token count against 367K.
 - To use the full 1M before compaction, run `/autocompact 1M`. To see your current window, run `/autocompact` with no value.
 - Sessions on a 200K window show the same numbers as before.
 
