@@ -44,6 +44,14 @@ REMAIN=$(echo "$input"  | jq -r '.context_window.remaining_percentage // empty' 
 [ -z "$REMAIN" ] && REMAIN=$((100 - USED))
 TOKENS=$(echo "$input"  | jq -r '.context_window.total_input_tokens // 0'       | cut -d. -f1)
 SIZE=$(echo "$input"    | jq -r '.context_window.context_window_size // 200000' | cut -d. -f1)
+# The % shown is of the FULL window, so it agrees with the TOKENS/SIZE gauge beside it.
+# Claude Code docs (statusline page): "used_percentage is total_input_tokens as a
+# percentage of your auto-compact window ... Before v2.1.336, used_percentage was a
+# percentage of context_window_size." and "To track usage against the model's full
+# context window, calculate total_input_tokens * 100 / context_window_size."
+if [ "$TOKENS" -gt 0 ] && [ "$SIZE" -gt 0 ]; then
+  USED=$((TOKENS * 100 / SIZE)); REMAIN=$((100 - USED))
+fi
 
 # Actual model of the LAST assistant reply, from the transcript. A per-turn
 # model override (skill/command `model:` frontmatter) changes .message.model
