@@ -121,10 +121,17 @@ the same as a short one.
 With `hooks/waiting-flag.sh` installed, the status line ends with one of three labels:
 
 - `Waiting for your inputs...` when a turn ends, Claude asks you a question, or a permission prompt shows.
-- `I'm still working...` when the turn ended with a message saying "I'm still working", or with a line `You: nothing yet` (Markdown bold is fine). This fits a CLAUDE.md that asks Claude to end each turn with a `You:` line saying what you must do next.
+- `I'm still working...` when the turn ended while background work still runs, with a message saying "I'm still working", or with a line `You: nothing yet` (Markdown bold is fine). This fits a CLAUDE.md that asks Claude to end each turn with a `You:` line saying what you must do next.
 - `Session closed` when the turn ended with the confirmation line of the `close-session` skill ("This session is wrapped up (also ran close-session)" or "Session saved (with close-session)"). That skill ships in [multi-phase-skills-framework](https://github.com/eranw2000/multi-phase-skills-framework).
 
 Each label goes away when you send a message or a tool runs again.
+
+**A closing line decides the label.** If your CLAUDE.md asks Claude to end a reply with a line that starts with `§ DONE` or `§ STOPPED`, that line alone picks the label, even while a dev server runs in the background:
+
+- `§ STOPPED: the API key is needed. You: paste it. §` shows `Waiting for your inputs...`
+- `§ STOPPED: the build runs. You: nothing now. §` shows `I'm still working...`
+
+**Running shells are named.** When a background shell is running, its description follows the label, for example `Waiting for your inputs... · shell left running: Start the shop server`. The text is the description Claude wrote for the shell, never the command itself. A shell with no description shows as `a shell with no name`.
 
 1. Copy the hook:
    ```bash
@@ -150,7 +157,7 @@ Each label goes away when you send a message or a tool runs again.
    ```
    If you already have hooks for these events, add these entries to your existing lists.
 
-The hook never blocks and never prints. It keeps one empty file per session in `~/.claude/.statusline-state/`. Its test runs the real hook in a temp folder: `python3 hooks/tests/test_waiting_flag.py` (set `HOOK_UNDER_TEST` to test a copy somewhere else).
+The hook never blocks a turn. It keeps one small file per session in `~/.claude/.statusline-state/`, holding only the names of the running shells. `waiting-flag.sh classify` reads the same Stop input and prints those names without writing anything; its exit code is 0 for still working, 1 for your move and 3 for closed, so another hook can use the same rule. Its test runs the real hook in a temp folder: `python3 hooks/tests/test_waiting_flag.py` (set `HOOK_UNDER_TEST` to test a copy somewhere else).
 
 ## Notes
 

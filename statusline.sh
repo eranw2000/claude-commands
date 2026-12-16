@@ -320,11 +320,18 @@ BOLDBLUE=$'\033[1;34m'
 # tool runs again. refreshInterval in settings.json redraws this line while nothing else does.
 BOLDYELLOW=$'\033[1;33m'
 WAIT_SID=$(basename "$TRANSCRIPT" .jsonl 2>/dev/null)
+# The flag file names each shell still running, by the description written for it, so the line
+# does not leave a bare "1 shell" count to explain itself.
+shell_note() {
+  local s
+  s=$(head -c 200 "$1" 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9 ._:=+,@%/-')
+  [ -n "$s" ] && printf ' · %s: %s' "$2" "$s"
+}
 if [ -n "$WAIT_SID" ] && [ -f "$STATE_DIR/waiting-$WAIT_SID" ]; then
-  LINE="$LINE · ${BOLDYELLOW}Waiting for your inputs...${RESET}"
+  LINE="$LINE · ${BOLDYELLOW}Waiting for your inputs...${RESET}$(shell_note "$STATE_DIR/waiting-$WAIT_SID" "shell left running")"
 elif [ -n "$WAIT_SID" ] && [ -f "$STATE_DIR/working-$WAIT_SID" ]; then
   # The turn ended saying "I'm still working" or "You: nothing yet".
-  LINE="$LINE · ${BOLDBLUE}I'm still working...${RESET}"
+  LINE="$LINE · ${BOLDBLUE}I'm still working...${RESET}$(shell_note "$STATE_DIR/working-$WAIT_SID" "shell running")"
 elif [ -n "$WAIT_SID" ] && [ -f "$STATE_DIR/closed-$WAIT_SID" ]; then
   # The turn ended on close-session's confirmation line: nobody is waiting.
   LINE="$LINE · "$'\033[1;32m'"Session closed${RESET}"
