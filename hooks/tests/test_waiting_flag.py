@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 HOOK = os.environ.get(
     "HOOK_UNDER_TEST", os.path.expanduser("~/.claude/hooks/waiting-flag.sh"))
@@ -237,29 +239,46 @@ END_CASES = [
 ]
 
 
+CALL_SECONDS = []
+
+
 def classify(msg, tasks, home):
     data = {"session_id": SID, "hook_event_name": "Stop", "last_assistant_message": msg,
             "background_tasks": tasks}
+    began = time.monotonic()
     r = subprocess.run([BASH, HOOK, "classify"], input=json.dumps(data), text=True,
                        env=dict(os.environ, HOME=home), capture_output=True, timeout=30)
+    CALL_SECONDS.append(time.monotonic() - began)
     return {0: WORKING, 1: WAITING, 3: CLOSED}.get(r.returncode), r.stdout.split("\n")[0]
 
 
-# `classify` gives the same state and names as `set`
-for msg, tasks, want, want_note in END_CASES + [(CLOSE_LINE, [SHELL], CLOSED, "")]:
+def classify_case(case):
     with tempfile.TemporaryDirectory() as home:
-        got = classify(msg, tasks, home)
-        wrote = os.listdir(home)
+        return classify(case[0], case[1], home), os.listdir(home)
+
+
+def set_case(case):
+    msg, tasks, want, _ = case
+    with tempfile.TemporaryDirectory() as home:
+        got = run("set", "Stop", msg, home, tasks)
+        return got, note(home, "waiting" if want == WAITING else "working")
+
+
+# Each case has its own home folder, so they run side by side: starting a shell is slow on
+# Windows. Results come back in the order of the cases.
+CLASSIFY_CASES = END_CASES + [(CLOSE_LINE, [SHELL], CLOSED, "")]
+with ThreadPoolExecutor(8) as pool:
+    classified = list(pool.map(classify_case, CLASSIFY_CASES))
+    recorded = list(pool.map(set_case, END_CASES))
+
+# `classify` gives the same state and names as `set`
+for (msg, tasks, want, want_note), (got, wrote) in zip(CLASSIFY_CASES, classified):
     ok = got == (want, want_note) and not wrote
     fails += not ok
     EXTRA += 1
     print(("ok   " if ok else "FAIL ") + f"classify agrees {msg[-40:]!r}: {got} wrote={wrote}")
 
-for msg, tasks, want, want_note in END_CASES:
-    with tempfile.TemporaryDirectory() as home:
-        got = run("set", "Stop", msg, home, tasks)
-        kind = "waiting" if want == WAITING else "working"
-        got_note = note(home, kind)
+for (msg, tasks, want, want_note), (got, got_note) in zip(END_CASES, recorded):
     ok = got == want and got_note == want_note
     fails += not ok
     EXTRA += 1
@@ -291,5 +310,6 @@ for msg, tasks, want_text in [
     EXTRA += 1
     print(("ok   " if ok else "FAIL ") + f"status line ends {want_text!r}: got ...{plain[-70:]!r}")
 
+print(f"slowest of {len(CALL_SECONDS)} timed hook calls, 8 at once: {max(CALL_SECONDS):.1f} s")
 print(f"{len(CASES) + EXTRA - fails}/{len(CASES) + EXTRA} passed")
 sys.exit(1 if fails else 0)
