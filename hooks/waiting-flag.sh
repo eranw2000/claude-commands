@@ -35,8 +35,8 @@ closed="$dir/closed-$sid"
 # the session is closed, so nobody is waiting, and the status line shows "Session closed".
 turn_state() {
   # Exit 0 = still working, 1 = the person's move, 3 = closed (RULE 1 below). A `You:` line
-  # saying "nothing yet" (Markdown bold allowed) counts as working: it is only used while
-  # work still runs.
+  # saying "nothing yet" (Markdown bold allowed) counts as working: Claude writes that line only
+  # while work still runs.
   # Any Python 3 on the PATH (Git Bash on Windows often has only `python`).
   py=$(command -v python3 || command -v python || echo /usr/bin/python3)
   printf '%s' "$input" | "$py" -c '
@@ -79,7 +79,7 @@ else:
 
 # RULE 2: a running shell is known by its id and shown by the description written for it,
 # NEVER by its command, which can hold a password. With no description Claude Code puts the
-# command itself in that field (seen in a real Stop input), so a description that holds the
+# command itself in that field, so a description that holds the
 # command, is part of it, or copies COPIED letters and digits in a row from it, counts as none.
 # Letters and digits only are compared, so quotes or a "..." at the end cannot hide a copy.
 COPIED = 16

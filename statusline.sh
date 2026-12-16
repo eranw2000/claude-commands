@@ -321,7 +321,7 @@ BOLDBLUE=$'\033[1;34m'
 BOLDYELLOW=$'\033[1;33m'
 WAIT_SID=$(basename "$TRANSCRIPT" .jsonl 2>/dev/null)
 # The flag file names each shell still running, by the description written for it, so the line
-# does not leave a bare "1 shell" count to explain itself.
+# shows which shell is running.
 shell_note() {
   local s
   s=$(head -c 200 "$1" 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9 ._:=+,@%/-')

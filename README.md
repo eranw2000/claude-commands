@@ -131,7 +131,7 @@ Each label goes away when you send a message or a tool runs again.
 - `§ STOPPED: the API key is needed. You: paste it. §` shows `Waiting for your inputs...`
 - `§ STOPPED: the build runs. You: nothing now. §` shows `I'm still working...`
 
-**Running shells are named.** When a background shell is running, its description follows the label, for example `Waiting for your inputs... · shell left running: Start the shop server`. The text is the description Claude wrote for the shell, never the command itself. A shell with no description shows as `a shell with no name`.
+**Running shells are named.** When a background shell is running, its description follows the label, for example `Waiting for your inputs... · shell left running: Start the shop server`. The text is the description Claude wrote for the shell. A shell with no description, or one whose description copies its command, shows as `a shell with no name`.
 
 1. Copy the hook:
    ```bash
@@ -157,7 +157,7 @@ Each label goes away when you send a message or a tool runs again.
    ```
    If you already have hooks for these events, add these entries to your existing lists.
 
-The hook never blocks a turn. It keeps one small file per session in `~/.claude/.statusline-state/`, holding only the names of the running shells. `waiting-flag.sh classify` reads the same Stop input and prints those names without writing anything; its exit code is 0 for still working, 1 for your move and 3 for closed, so another hook can use the same rule. Its test runs the real hook in a temp folder: `python3 hooks/tests/test_waiting_flag.py` (set `HOOK_UNDER_TEST` to test a copy somewhere else).
+The hook never blocks a turn. It keeps one small file per session in `~/.claude/.statusline-state/`, holding only the names of the running shells. `waiting-flag.sh classify` reads the same Stop input and prints those names, then one `id name` line per running shell, without writing anything. Its exit code is 0 for still working, 1 for your move and 3 for a closed session, so another hook can use the same rule. Its test runs the real hook in a temp folder: `python3 hooks/tests/test_waiting_flag.py` (set `HOOK_UNDER_TEST` to test a copy somewhere else).
 
 ## Notes
 
