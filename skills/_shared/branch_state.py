@@ -14,10 +14,12 @@ So this prints the three facts separately and names the branch each one is about
     default: <default branch>
     on_default: yes|no
     default_vs_remote: ahead=<n> behind=<n>      (local default vs origin/default)
+    remote_live: same as origin/<default> | moved: ... | not reachable ...  (git ls-remote)
     head_vs_default: ahead=<n> behind=<n>        (only when not on the default)
     summary: <one plain sentence>
 
-Usage: branch_state.py [repo_path]. Read-only: never fetches, never switches.
+Usage: branch_state.py [repo_path]. Read-only: never fetches, never switches. It runs
+`git ls-remote` (a read) so an unfetched tracking ref is never reported as equal.
 Exit 0 on a report, 2 when the path is not a git repo.
 """
 import subprocess
@@ -53,6 +55,24 @@ def ahead_behind(repo, left, right):
     return int(a), int(b)
 
 
+def remote_live(repo, default, remote):
+    """(the remote_live line, its kind): the live remote's default against the tracking ref."""
+    try:
+        r = subprocess.run(["git", "-C", repo, "ls-remote", "origin", f"refs/heads/{default}"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=20)
+        rc, out = r.returncode, r.stdout.strip()
+    except subprocess.TimeoutExpired:
+        rc, out = 1, ""
+    if rc != 0 or not out:
+        return ("not reachable (compared with the last fetch only)", "unreachable")
+    live_sha = out.split()[0]
+    tracked = git(repo, "rev-parse", remote)[1]
+    if live_sha == tracked:
+        return (f"same as {remote}", "same")
+    return (f"moved: origin has {live_sha[:7]}, {remote} is {tracked[:7]}", "moved")
+
+
 def report(repo):
     if git(repo, "rev-parse", "--git-dir")[0] != 0:
         return None
@@ -71,10 +91,21 @@ def report(repo):
     dvr = ahead_behind(repo, default, remote) if has_remote else None
     lines.append("default_vs_remote: " + (f"ahead={dvr[0]} behind={dvr[1]}" if dvr
                                           else f"no {remote} to compare"))
+    # The tracking ref is only as new as the last fetch, so ask the live remote too
+    # (`ls-remote` reads, it fetches nothing).
+    live = remote_live(repo, default, remote) if has_remote else None
+    if live is not None:
+        lines.append(f"remote_live: {live[0]}")
     parts = []
     if dvr:
-        parts.append(f"local {default} is {dvr[0]} ahead and {dvr[1]} behind {remote}"
-                     if dvr != (0, 0) else f"local {default} equals {remote}")
+        if live and live[1] == "moved":
+            parts.append(f"origin's {default} has moved since the last fetch, so local "
+                         f"{default} against it is not known (not fetched; run git fetch)")
+        else:
+            parts.append(f"local {default} is {dvr[0]} ahead and {dvr[1]} behind {remote}"
+                         if dvr != (0, 0) else f"local {default} equals {remote}")
+            if live and live[1] == "unreachable":
+                parts.append("the remote could not be reached, so this comparison may be stale")
     if not on_default:
         base = remote if has_remote else default
         hvd = ahead_behind(repo, "HEAD", base)
